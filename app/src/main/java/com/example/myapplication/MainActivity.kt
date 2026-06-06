@@ -13,10 +13,10 @@ import com.example.myapplication.ui.screens.*
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
 enum class Screen {
+    ONBOARDING,
     HOME,
-    CASE,
-    PUZZLE_LAB,
-    PROFILE
+    LEVEL_PLAY,
+    GAME_OVER
 }
 
 class MainActivity : ComponentActivity() {
@@ -24,68 +24,57 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MyApplicationTheme {
-                var currentScreen by remember { mutableStateOf(Screen.HOME) }
-                var currentCase by remember { mutableStateOf<Case?>(null) }
-                val playerProfile by remember { mutableStateOf(PlayerProfile(
-                    name = "Amresh",
-                    rank = DetectiveRank.ROOKIE,
-                    xp = 120,
-                    selectedPet = Pet.BISCUIT
-                )) }
+                var currentScreen by remember { mutableStateOf(Screen.ONBOARDING) }
+                var selectedLevel by remember { mutableStateOf<CaseLevel?>(null) }
+                var playerProfile by remember { mutableStateOf(PlayerProfile()) }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     when (currentScreen) {
+                        Screen.ONBOARDING -> {
+                            OnboardingScreen { name, avatar ->
+                                playerProfile = playerProfile.copy(name = name, avatar = avatar)
+                                currentScreen = Screen.HOME
+                            }
+                        }
                         Screen.HOME -> {
                             HomeScreen(
                                 playerRank = playerProfile.rank,
                                 playerXp = playerProfile.xp,
                                 onRegionClick = { region ->
-                                    if ((region == Region.ACADEMY_GROUNDS) || (region == Region.CITY_DISTRICT)) {
-                                        currentCase = Case(
-                                            id = "museum_heist",
-                                            title = "The Midnight Museum Heist",
-                                            region = Region.CITY_DISTRICT,
-                                            difficulty = 2,
-                                            description = "The Amberstone Necklace vanishes during a 3-minute blackout at the Metropolitan Museum. The Academy Chief needs you to solve this immediately."
-                                        )
-                                        currentScreen = Screen.CASE
+                                    if (region == Region.ACADEMY_GROUNDS) {
+                                        // Auto-select current level for Academy
+                                        selectedLevel = GameData.academyGroundsLevels.find { it.levelNumber == playerProfile.currentLevel }
+                                        currentScreen = Screen.LEVEL_PLAY
                                     }
-                                },
-                                onPuzzleLabClick = {
-                                    currentScreen = Screen.PUZZLE_LAB
-                                },
-                                onProfileClick = {
-                                    currentScreen = Screen.PROFILE
                                 }
                             )
                         }
-                        Screen.CASE -> {
-                            CaseScreen(
-                                case = currentCase!!,
-                                onExit = {
-                                    currentCase = null
-                                    currentScreen = Screen.HOME
-                                }
-                            )
+                        Screen.LEVEL_PLAY -> {
+                            selectedLevel?.let { level ->
+                                GameLevelScreen(
+                                    level = level,
+                                    playerCoins = playerProfile.coins,
+                                    playerLives = playerProfile.lives,
+                                    onComplete = { xp, coins ->
+                                        playerProfile = playerProfile.copy(
+                                            xp = playerProfile.xp + xp,
+                                            coins = playerProfile.coins + coins,
+                                            currentLevel = playerProfile.currentLevel + 1
+                                        )
+                                        currentScreen = Screen.HOME
+                                    },
+                                    onGameOver = {
+                                        // Simulate ad reward
+                                        playerProfile = playerProfile.copy(lives = 3)
+                                        currentScreen = Screen.LEVEL_PLAY
+                                    }
+                                )
+                            }
                         }
-                        Screen.PUZZLE_LAB -> {
-                            PuzzleLabScreen(
-                                onBack = {
-                                    currentScreen = Screen.HOME
-                                }
-                            )
-                        }
-                        Screen.PROFILE -> {
-                            ProfileScreen(
-                                profile = playerProfile,
-                                onBack = {
-                                    currentScreen = Screen.HOME
-                                }
-                            )
-                        }
+                        else -> {}
                     }
                 }
             }
